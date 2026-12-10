@@ -3,6 +3,8 @@
 > 把三个中国官方标准数据源接入任意 MCP 客户端的本地 stdio 服务器套件。
 >
 > 纯 Python 标准库、零第三方依赖；三个服务器共享同一套 MCP 运行时、工具面（search / check / download）、响应信封与配置格式。
+>
+> 本项目由Deepseek V4.1-flash通过Deepseek Harness编写。
 
 本仓库提供三个互相独立的 MCP Server，每个只负责一个官方数据源：
 
@@ -12,7 +14,9 @@
 | `cfsa` | [食品安全国家标准数据检索平台](https://sppt.cfsa.net.cn:8086/db) | 食品安全国家标准（GB 2760、GB 5009 系列等） | `cfsa_search` / `cfsa_check` / `cfsa_download` |
 | `ccsn` | [工程建设标准化信息网](https://www.ccsn.org.cn/newweb/standardQuery) | 工程建设标准（GB 50xxx、GB/T 50xxx 等题录与公开全文） | `ccsn_search` / `ccsn_check` / `ccsn_download` |
 
-> 非官方项目。所有数据版权归原发布机构所有；本项目只做公开数据的检索与下载封装，不转载、不镜像标准正文。
+> 非官方项目。所有数据版权归原发布机构所有；
+>
+> 本项目只做公开数据的检索与下载封装，不转载、不镜像标准正文。
 
 ---
 
@@ -290,7 +294,6 @@ CHINASTD_LIVE=1 python tests/smoke_live.py
 - [ ] 可选的本地缓存（搜索/详情 TTL）
 - [ ] 下载断点续传（站点支持 Range 时）
 - [ ] 更多数据源（如行业标准、地方标准公开平台）
-- [ ] English README
 
 ## Contributing
 

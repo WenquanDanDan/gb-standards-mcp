@@ -1,0 +1,13 @@
+{
+  "base_url": "https://www.ccsn.org.cn",
+  "api_prefix": "/newweb/api/",
+  "web_prefix": "/newweb",
+  "timeout_seconds": 60,
+  "download_timeout_seconds": 300,
+  "default_output_dir": "standards/ccsn",
+  "max_download_mb": 500,
+  "request_interval_ms": 350,
+  "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+  "accept_language": "zh-CN,zh;q=0.9",
+  "_note": "工程建设标准化信息网公开接口，无需 API Key；全文 PDF 为站点公开详情页自身内嵌的公开文件。"
+}

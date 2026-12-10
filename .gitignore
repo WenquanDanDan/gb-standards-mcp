@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.build/
+dist/
+.venv/
+venv/
+env/
+
+# Local configuration (copy from *.example.json)
+config/*.json
+!config/*.example.json
+
+# Downloaded standards / artifacts
+standards/
+*.pdf
+*.part
+.tmp/
+spill/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

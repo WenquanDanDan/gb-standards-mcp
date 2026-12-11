@@ -1,18 +1,19 @@
 # GB Standards MCP
 
-> 把三个中国官方标准数据源接入任意 MCP 客户端的本地 stdio 服务器套件。
+> 把四个中国官方标准数据源接入任意 MCP 客户端的本地 stdio 服务器套件。
 >
-> 纯 Python 标准库、零第三方依赖；三个服务器共享同一套 MCP 运行时、工具面（search / check / download）、响应信封与配置格式。
+> 纯 Python 标准库、零第三方依赖；四个服务器共享同一套 MCP 运行时、工具面（search / check / download）、响应信封与配置格式。
 >
 > 本项目由Deepseek V4.1-flash通过Deepseek Harness编写。
 
-本仓库提供三个互相独立的 MCP Server，每个只负责一个官方数据源：
+本仓库提供四个互相独立的 MCP Server，每个只负责一个官方数据源：
 
 | Server | 数据源 | 内容 | 工具 |
 | --- | --- | --- | --- |
 | `openstd` | [国家标准全文公开系统](https://openstd.samr.gov.cn) | GB、GB/T、GB/Z 国家标准 | `openstd_search` / `openstd_check` / `openstd_download` |
 | `cfsa` | [食品安全国家标准数据检索平台](https://sppt.cfsa.net.cn:8086/db) | 食品安全国家标准（GB 2760、GB 5009 系列等） | `cfsa_search` / `cfsa_check` / `cfsa_download` |
 | `ccsn` | [工程建设标准化信息网](https://www.ccsn.org.cn/newweb/standardQuery) | 工程建设标准（GB 50xxx、GB/T 50xxx 等题录与公开全文） | `ccsn_search` / `ccsn_check` / `ccsn_download` |
+| `mee` | [生态环境部标准文本](https://www.mee.gov.cn/ywgz/fgbz/bz/) | 生态环境标准（HJ、GB 等） | `mee_search` / `mee_check` / `mee_download` |
 
 > 非官方项目。所有数据版权归原发布机构所有；
 >
@@ -39,7 +40,7 @@
 
 ## 特性
 
-- **三个数据源、一套使用方式**：每个 server 都提供 `search` / `check` / `download` 三个工具，参数命名与返回字段尽量对齐。
+- **四个数据源、一套使用方式**：每个 server 都提供 `search` / `check` / `download` 三个工具，参数命名与返回字段尽量对齐。
 - **统一协议实现**：共用 `servers/mcp_common.py`，按行 JSON-RPC 2.0（MCP stdio），通知不回帧，未知方法回 `-32601`，业务失败用 `isError=true` 而不是崩溃。
 - **统一响应信封**：成功 `{"ok": true, "server": ..., "tool": ..., ...}`；失败 `{"ok": false, "server": ..., "tool": ..., "error": "..."}`。
 - **零依赖**：只用 Python 标准库（`urllib`、`json`、`http.cookiejar` 等），不需要 `pip install`。
@@ -52,7 +53,7 @@
 ### 环境
 
 - Python 3.10+（只在 3.14 上实测，3.10/3.11/3.12 应同样可用）
-- 能访问上述三个官方站点（中国大陆网络环境）
+- 能访问上述四个官方站点（中国大陆网络环境）
 
 ### 安装
 
@@ -64,6 +65,7 @@ cd gb-standards-mcp
 cp config/openstd.example.json config/openstd.json
 cp config/cfsa.example.json   config/cfsa.json
 cp config/ccsn.example.json   config/ccsn.json
+cp config/mee.example.json    config/mee.json
 ```
 
 Windows PowerShell：
@@ -72,6 +74,7 @@ Windows PowerShell：
 Copy-Item config\openstd.example.json config\openstd.json
 Copy-Item config\cfsa.example.json   config\cfsa.json
 Copy-Item config\ccsn.example.json   config\ccsn.json
+Copy-Item config\mee.example.json    config\mee.json
 ```
 
 ### 离线自检
@@ -81,6 +84,7 @@ python tests/smoke_stdio.py
 # PASS openstd tools: openstd_search, openstd_check, openstd_download
 # PASS cfsa    tools: cfsa_search, cfsa_check, cfsa_download
 # PASS ccsn    tools: ccsn_search, ccsn_check, ccsn_download
+# PASS mee     tools: mee_search, mee_check, mee_download
 # offline smoke: all servers OK
 ```
 
@@ -125,6 +129,11 @@ printf '%s\n' \
     "ccsn": {
       "command": "python",
       "args": ["servers/ccsn_server.py"],
+      "cwd": "/absolute/path/to/gb-standards-mcp"
+    },
+    "mee": {
+      "command": "python",
+      "args": ["servers/mee_server.py"],
       "cwd": "/absolute/path/to/gb-standards-mcp"
     }
   }
@@ -172,6 +181,16 @@ mcp_connector_configure(
 | `ccsn_check` | `query`（标准号/名称/36 位 guid） | 是否存在 + 详情（状态、类型、主编单位、公告）+ 是否有全文 |
 | `ccsn_download` | `query`、`output_dir?`、`overwrite?` | 下载站点公开全文 PDF；只有题录时返回站点情况 |
 
+### mee（生态环境部标准文本）
+
+| 工具 | 参数 | 说明 |
+| --- | --- | --- |
+| `mee_search` | `keyword`（可空）、`category?`（slug 或中文名，如 jcffbz/环境监测方法标准及监测规范）、`page`、`page_size` | 关键词走站内检索；空关键词+类别按类别浏览；都为空返回最新标准 |
+| `mee_check` | `query`（标准号/名称/详情页 URL） | 是否存在 + 详情（标准号/英文名/实施日期/替代关系/附件）+ 是否可下载 |
+| `mee_download` | `query`、`attachment_index?`、`output_dir?`、`overwrite?` | 下载页面公开附件（通常 PDF）；无附件返回站点情况 |
+
+类别 slug：`shjbh` 水环境保护、`dqhjbh` 大气环境保护、`wlhj` 环境噪声与振动、`trhj` 土壤环境保护、`gthw` 固体废物与化学品环境污染控制、`hxxhj` 核辐射与电磁辐射环境保护、`stzl` 生态环境保护、`hp` 环境影响评价、`pwxk` 排污许可、`other` 其他环境保护标准、`wrfzjszc` 污染防治技术政策、`kxxjszn` 可行技术指南、`jcffbz` 环境监测方法标准及监测规范。
+
 ## 统一约定
 
 ### 协议与响应信封
@@ -203,13 +222,14 @@ mcp_connector_configure(
 
 ### 状态与“废止”语义
 
-本项目**不自行判定标准是否有效**，一律转发站点状态；三个站点对废止标准的处理不同：
+本项目**不自行判定标准是否有效**，一律转发站点状态；四个站点对废止标准的处理不同：
 
 | Server | 搜索结果 | `check` 对废止标准 | `download` 对废止标准 |
 | --- | --- | --- | --- |
 | `openstd` | 列表含 `status` 字段 | `status=废止`、`downloadable=false`、带站点原文 `site_reason` | `isError=true` + 站点原因，不落盘 |
 | `cfsa` | 列表不含状态（站点接口不返回），需 `check` | `status=废止`，`downloadable` 取决于站点是否还有附件（常见仍为 `true`） | 有附件就下载；无附件才报错 |
 | `ccsn` | 列表含 `status`，但公开检索索引通常只收现行记录 | 按标准号通常 `exists=false`；按记录详情可见 `status=废止`、`fulltext_available=false` | 只有题录时 `isError=true` |
+| `mee` | 列表无状态字段（站点不提供） | 只返回标准号/名称/实施日期/替代关系/附件，无现行/废止判定 | 有附件即下载；无附件才报错 |
 
 ### 下载命名与落盘
 
@@ -236,6 +256,7 @@ mcp_connector_configure(
 | `request_interval_ms` | 全部 | 300 / 350 / 400 | 请求间节流 |
 | `user_agent` / `accept_language` | 全部 | 桌面 Chrome UA | 请求头 |
 | `api_prefix` / `web_prefix` | ccsn | `/newweb/api/`、`/newweb` | 站点路径前缀 |
+| `search_channelid` | mee | `270514` | 站内检索频道 ID |
 
 环境变量（可选）：
 
@@ -254,11 +275,13 @@ gb-standards-mcp/
 │   ├── fs_utils.py          # 共享落盘工具（原子替换/占用重试/.part 清理）
 │   ├── openstd_server.py    # 国家标准全文公开系统
 │   ├── cfsa_server.py       # 食品安全国家标准数据检索平台
-│   └── ccsn_server.py       # 工程建设标准化信息网
+│   ├── ccsn_server.py       # 工程建设标准化信息网
+│   └── mee_server.py        # 生态环境部标准文本
 ├── config/
 │   ├── openstd.example.json
 │   ├── cfsa.example.json
-│   └── ccsn.example.json
+│   ├── ccsn.example.json
+│   └── mee.example.json
 ├── tests/
 │   ├── smoke_stdio.py       # 离线：握手 + 工具清单 + ping
 │   └── smoke_live.py        # 联网：每个站点一次真实检索（需 CHINASTD_LIVE=1）
@@ -281,7 +304,7 @@ CHINASTD_LIVE=1 python tests/smoke_live.py
 
 ## 合规与免责声明
 
-- 三个数据源均为公开的官方站点，本项目只调用其公开页面与公开接口，不涉及登录、不绕过验证码。
+- 四个数据源均为公开的官方站点，本项目只调用其公开页面与公开接口，不涉及登录、不绕过验证码。
 - 若站点要求人机校验、限流或维护中，工具会如实返回站点错误；本项目不会尝试规避。项目管理者也绝对不鼓励向项目中添加任何可以规避人机验证的任何功能，相关的PR会被拒绝。
 - 标准正文版权归发布机构/出版单位所有。请仅将下载内容用于个人学习、研究与合规用途，不要二次分发、镜像或商用。由此产生的著作权纠纷问题，本项目的全体贡献者不承担责任。
 - 使用本项目造成的任何后果由使用者自行承担；请遵守目标站点的服务条款与 robots 约定，控制请求频率。

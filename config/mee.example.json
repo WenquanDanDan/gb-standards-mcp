@@ -1,0 +1,12 @@
+{
+  "base_url": "https://www.mee.gov.cn",
+  "search_channelid": 270514,
+  "timeout_seconds": 60,
+  "download_timeout_seconds": 300,
+  "default_output_dir": "standards/mee",
+  "max_download_mb": 300,
+  "request_interval_ms": 400,
+  "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+  "accept_language": "zh-CN,zh;q=0.9",
+  "_note": "生态环境部标准文本栏目为公开站点，无需 API Key；相对路径按 workspace 解析。"
+}

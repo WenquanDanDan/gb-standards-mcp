@@ -30,12 +30,14 @@ SERVERS = {
     "openstd": "openstd_server.py",
     "cfsa": "cfsa_server.py",
     "ccsn": "ccsn_server.py",
+    "mee": "mee_server.py",
 }
 
 EXPECTED_TOOLS = {
     "openstd": ["openstd_search", "openstd_check", "openstd_download"],
     "cfsa": ["cfsa_search", "cfsa_check", "cfsa_download"],
     "ccsn": ["ccsn_search", "ccsn_check", "ccsn_download"],
+    "mee": ["mee_search", "mee_check", "mee_download"],
 }
 
 

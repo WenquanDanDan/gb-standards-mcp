@@ -26,6 +26,7 @@ SERVERS = {
     "openstd": ("openstd_server.py", "openstd_search", {"keyword": "GB 16809", "page_size": 2}),
     "cfsa": ("cfsa_server.py", "cfsa_search", {"keyword": "GB 2760", "limit": 2}),
     "ccsn": ("ccsn_server.py", "ccsn_search", {"keyword": "GB50003", "page_size": 2}),
+    "mee": ("mee_server.py", "mee_search", {"keyword": "HJ 1494", "page_size": 2}),
 }
 
 

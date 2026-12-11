@@ -19,6 +19,8 @@
 >
 > 本项目只做公开数据的检索与下载封装，不转载、不镜像标准正文。
 
+**English summary** — GB Standards MCP wraps four official Chinese standards portals as zero-dependency Python stdio MCP servers. Every server exposes the same `search` / `check` / `download` tool surface with a unified response envelope, config format and rate limiting. No credentials are required.
+
 ---
 
 ## 目录
@@ -28,10 +30,14 @@
 - [在 MCP 客户端中注册](#在-mcp-客户端中注册)
 - [工具参考](#工具参考)
 - [统一约定](#统一约定)
+- [站点接口实现要点（维护者）](#站点接口实现要点维护者)
 - [配置](#配置)
 - [目录结构](#目录结构)
 - [测试](#测试)
+- [实测验证记录](#实测验证记录)
+- [常见问题（FAQ）](#常见问题faq)
 - [合规与免责声明](#合规与免责声明)
+- [版本记录](#版本记录)
 - [Roadmap](#roadmap)
 - [Contributing](#contributing)
 - [License](#license)
@@ -47,13 +53,16 @@
 - **可配置**：站点地址、超时、下载目录、大小上限、请求节流、User-Agent 都在 `config/<server>.json`。
 - **可离线测试**：`tests/smoke_stdio.py` 不联网验证握手与工具清单；`tests/smoke_live.py` 联网跑一次真实检索。
 - **下载保护**：流式写盘、原子替换、`%PDF` 魔数校验、大小上限、断点文件清理、同名默认不覆盖。
+- **无凭据**：四个站点均为公开站点，连接不需要登录、API Key 或 Cookie 注入。
+- **统一状态语义**：项目不自行判定标准有效性，一律原样转发站点状态（见「状态与废止语义」）。
+- **可扩展**：新增数据源只需写一个 server 模块（3 个 handler），复用 `mcp_common.py` 的协议与信封。
 
 ## 快速开始
 
 ### 环境
 
 - Python 3.10+（只在 3.14 上实测，3.10/3.11/3.12 应同样可用）
-- 能访问上述四个官方站点（中国大陆网络环境）
+- 能访问上述四个官方站点（中国大陆网络环境）；无需注册、登录或 API Key
 
 ### 安装
 
@@ -191,6 +200,43 @@ mcp_connector_configure(
 
 类别 slug：`shjbh` 水环境保护、`dqhjbh` 大气环境保护、`wlhj` 环境噪声与振动、`trhj` 土壤环境保护、`gthw` 固体废物与化学品环境污染控制、`hxxhj` 核辐射与电磁辐射环境保护、`stzl` 生态环境保护、`hp` 环境影响评价、`pwxk` 排污许可、`other` 其他环境保护标准、`wrfzjszc` 污染防治技术政策、`kxxjszn` 可行技术指南、`jcffbz` 环境监测方法标准及监测规范。
 
+### 通用参数约定
+
+- `keyword` / `query`：标准号或名称；标准号支持空格/破折号归一化，各站略有差异。
+- `page` / `page_size` / `limit`：分页能力由站点决定，见「分页与条数」。
+- `output_dir`：缺省 `standards/<server>`，相对路径按 `CHINASTD_WORKSPACE` 解析。
+- `overwrite`：同名默认报错，显式 `true` 才覆盖。
+- `attachment_index`（仅 `mee`）：页面有多个附件时选择第几个。
+
+### 常见调用示例
+
+```json
+{"tool":"openstd_search","arguments":{"keyword":"GB/T 1.1-2020"}}
+```
+```json
+{"tool":"cfsa_search","arguments":{"keyword":"","category":"食品添加剂","limit":10}}
+```
+```json
+{"tool":"ccsn_download","arguments":{"query":"GB/T50001-2017"}}
+```
+```json
+{"tool":"mee_search","arguments":{"keyword":"HJ 1494"}}
+```
+```json
+{"tool":"mee_check","arguments":{"query":"HJ 1495—2026"}}
+```
+```json
+{"tool":"mee_download","arguments":{"query":"HJ 1495—2026"}}
+```
+
+### 返回字段速查
+
+| 工具 | 主要字段 |
+| --- | --- |
+| `*_search` | `total` / `pages` / `page` / `items[]`（`no`、`name`、`implement_date`、`url`/`guid`/`hcno`、`downloadable` 等，按站点略有差异） |
+| `*_check` | `exists` / `match_kind` / `matches[]`（详情、状态、附件、站点原因） |
+| `*_download` | `saved_path` / `filename` / `size_bytes` / `sha256` / `standard` / `source` / `elapsed_ms` |
+
 ## 统一约定
 
 ### 协议与响应信封
@@ -220,6 +266,15 @@ mcp_connector_configure(
 }
 ```
 
+### 分页与条数
+
+| Server | 分页参数 | 站点每页 | 说明 |
+| --- | --- | --- | --- |
+| `openstd` | `page` / `page_size`（≤50） | 10 / 25 / 50 | 服务端分页 |
+| `cfsa` | `limit`（≤200） | 无 offset | 站点按发布日期倒序返回前 N 条；更早数据需缩小关键词/类别 |
+| `ccsn` | `page` / `page_size`（≤100） | 可调 | 服务端分页，`total` 为站点总数 |
+| `mee` | `page` / `page_size`（≤50） | 关键词约 10；类别 15 | `page_size` 仅本地截断；类别浏览对应 `index_N.shtml` |
+
 ### 状态与“废止”语义
 
 本项目**不自行判定标准是否有效**，一律转发站点状态；四个站点对废止标准的处理不同：
@@ -242,6 +297,15 @@ mcp_connector_configure(
 
 服务器按配置里的 `request_interval_ms` 在请求间 sleep（默认 300–400ms），避免对官方站点造成压力。请勿把间隔改到 0 后做高频批量抓取。
 
+## 站点接口实现要点（维护者）
+
+> 以下为网页行为摘要，站点改版可能导致解析失效；改动后请附 `CHINASTD_LIVE=1` 实测输出。
+
+- **openstd**：搜索页 `bzgk/std/std_list`（`p.p2`=关键词、`p.p1`=类别、`p.p90/p.p91`=排序）；详情 `bzgk/std/newGbInfo?hcno=`；下载先 `GET bzgk/std/showGb?type=download&hcno=`（需带 Referer，页面里 `isValid` 决定是否需验证码）建会话，再 `GET bzgk/std/viewGb?hcno=` 拿 PDF。`isValid=false` 时项目直接报错，不绕过。
+- **cfsa**：先 `POST /db`（`task=index`）建会话；检索 `POST /db?task=indexSearch`，**`isLength` 必须传大值（9999）**，小值站点会返回空列表；`num_tn=5`=全部标准，`standard_type`=食品类别码；详情 `POST /db?task=goto&type=2&guid=`；附件 `POST /cfsa_aiguo`（`task=d_p&file_guid=`）。
+- **ccsn**：Angular 公开接口 `POST /newweb/api/StandardQuery.assx/queryStandard`（`gjz/pageIndex/pageSize`）与 `queryStandardByGuid`；全文 PDF 是公开详情页自身内嵌的 `GET /newweb/api/AccessoryMgeSvr.assx/getFile?id=<FullTextFile>`（无需 token）。
+- **mee**：站内检索 `GET /was5/web/search?channelid=270514&searchword=&page=`（每页约 10 条，含非标准页需过滤）；类别列表 `/ywgz/fgbz/bz/bzwb/<slug>/index.shtml` 与 `index_N.shtml`（每页 15 条；部分大类为 meta refresh 跳转到默认子类别）；详情页附件为相对路径 `W020*.pdf`，无 `Content-Disposition`，文件名用「标准号 + 名称」生成。
+
 ## 配置
 
 复制 `config/<server>.example.json` 为 `config/<server>.json` 即可；全部字段都有默认值，缺失也能跑。
@@ -258,7 +322,7 @@ mcp_connector_configure(
 | `api_prefix` / `web_prefix` | ccsn | `/newweb/api/`、`/newweb` | 站点路径前缀 |
 | `search_channelid` | mee | `270514` | 站内检索频道 ID |
 
-环境变量（可选）：
+配置不含任何密钥；`config/*.json` 已被 `.gitignore` 忽略。环境变量（可选）：
 
 | 变量 | 作用 |
 | --- | --- |
@@ -285,6 +349,8 @@ gb-standards-mcp/
 ├── tests/
 │   ├── smoke_stdio.py       # 离线：握手 + 工具清单 + ping
 │   └── smoke_live.py        # 联网：每个站点一次真实检索（需 CHINASTD_LIVE=1）
+├── .github/workflows/ci.yml # CI：离线 smoke（Python 3.10/3.11/3.12）
+├── .gitattributes           # 统一 LF 换行
 ├── .gitignore
 ├── LICENSE                  # MIT
 └── README.md
@@ -296,11 +362,25 @@ gb-standards-mcp/
 # 离线（CI 友好）
 python tests/smoke_stdio.py
 
-# 联网（会访问三个官方站点）
+# 联网（会访问四个官方站点）
 CHINASTD_LIVE=1 python tests/smoke_live.py
 ```
 
-建议 CI 只跑离线测试；联网测试放手动或定时任务，并对失败做告警而不是阻断。
+建议 CI 只跑离线测试；联网测试放手动或定时任务，并对失败做告警而不是阻断。仓库自带 `.github/workflows/ci.yml`，在 push / PR 时用 Python 3.10/3.11/3.12 跑离线 smoke。
+
+### 实测验证记录（2026-12-11）
+
+- L1 离线：四个 server 工具清单/握手/ping 全部通过。
+- L2 Host：四个连接 `1/1 个 Server 可用`，各注册 3 个工具。
+- L3 联网：`openstd` / `cfsa` / `ccsn` / `mee` 各一次真实检索通过。
+- L4 下载（抽样，均为站点公开文件）：
+
+| Server | 标准 | 大小 | sha256 |
+| --- | --- | --- | --- |
+| `openstd` | GB/Z 301-2026 | 536,552 B | `004b88e1b66eb5b075dd2d1dedc9e76c782423f544439ad11577ce243ebb1f0f` |
+| `cfsa` | GB 2760-2024 | 2,600,140 B | `2a2c4a867cf5551177e5e65bf8140e9f85a0616d96aa3353161869e07a8505de` |
+| `ccsn` | GB/T50001-2017 | 14,661,365 B | `64198fe65d7bb87033842cbb8c42df06f9eda52b24ebf94e10fd9aa430936e46` |
+| `mee` | HJ 1495—2026 | 1,742,074 B | `d0e69179f5d553c39a50baa6f0688c1dea61418992b1a1181377d132919e73e0` |
 
 ## 合规与免责声明
 
@@ -310,6 +390,25 @@ CHINASTD_LIVE=1 python tests/smoke_live.py
 - 使用本项目造成的任何后果由使用者自行承担；请遵守目标站点的服务条款与 robots 约定，控制请求频率。
 - **使用本项目即默认你清楚的了解，知晓并同意许可证中的全部内容，并确保自己不通过该项目发起恶意网络攻击或进行其他违法行为。**
 - 如因对本项目的修改造成第三人损害，由修改者承担责任。
+
+## 常见问题（FAQ）
+
+- **为什么 `check` 不返回“现行/废止”？** 站点本身不给：`mee` 标准文本页没有状态字段；`ccsn` 公开检索索引通常只收现行记录；`openstd`/`cfsa` 会转发站点状态。项目不猜测有效性。
+- **搜索 0 条怎么办？** 站内检索对空格是 AND、偶发瞬时为空；服务器已做关键词变体与单次重试。仍为空就换标准号/更长关键词，或先用类别浏览。
+- **提示文件已存在？** 默认不覆盖；确认后传 `overwrite=true`。
+- **下载返回空/要求验证码？** 站点临时限制或人机校验；工具会如实报错，项目不绕过验证码。
+- **文件名为什么不是站点原名？** `mee` 附件没有 `Content-Disposition`，工具用「标准号 + 名称」生成；其余站点优先用站点文件名。
+- **能只下载现行版本吗？** 不做统一判定；`openstd`/`ccsn` 的搜索结果带 `status`，可自行过滤后再下载。
+- **大文件/超时怎么办？** 调大 `download_timeout_seconds` / `max_download_mb`。
+- **会请求过快吗？** 默认 `request_interval_ms` 300–400ms；请勿改成 0 做高频抓取。
+- **支持代理吗？** 使用 Python `urllib`，遵循系统 `HTTP_PROXY`/`HTTPS_PROXY` 环境变量。
+- **下载的 PDF 字体乱码/需 OCR？** 属站点历史排版文件问题，与本项目无关（见下方碎碎念）。
+
+## 版本记录
+
+- **2026-12-11 v0.1.1**：新增 `mee`（生态环境部标准文本）第 4 个 server；补齐 README 接口细节、实测记录、FAQ、版本记录；测试扩到四服务器。
+- **2026-12-10 v0.1.0**：三服务收敛为统一仓 `gb-standards-mcp`（共享 `mcp_common.py` / `fs_utils.py`，统一响应信封），初始化 git。
+- **2026-12-04 / 12-05**：`openstd`、`cfsa`、`ccsn` 三个 server 首次接入并完成 L1–L4。
 
 ## Roadmap
 
@@ -339,7 +438,7 @@ CHINASTD_LIVE=1 python tests/smoke_live.py
 ## Contributing
 
 1. Fork 本仓库并新建分支。
-2. 三个 server 的站点逻辑互不共享；改一个站点时不要动其它两个的解析逻辑。
+2. 四个 server 的站点逻辑互不共享；改一个站点时不要动其它三个的解析逻辑。新增数据源请参考现有 server 的 `TOOLS` / `TOOL_HANDLERS` / 配置示例 / 测试用例四件套。
 3. 提交前至少跑通 `python tests/smoke_stdio.py`；涉及站点接口的改动请附 `CHINASTD_LIVE=1` 实测输出。
 4. PR 描述里写清楚：站点、接口、变更点、失败面。
 5. **请注意！所有贡献者对自己所贡献的内容承担责任，具体划分以仓库提交与合并记录为准。**
